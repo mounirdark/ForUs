@@ -68,7 +68,9 @@ details{margin-top:16px}summary{cursor:pointer;font-weight:650}footer{padding:18
 <section class="panel meals" aria-labelledby="meals-title">
 <h2 id="meals-title">Alimentation</h2>
 <p class="sub">Décris tes repas. Indique les quantités et sépare les aliments par une virgule. Exemple : 150 g de poulet, 100 g de carottes, 1 pomme.</p>
-<div class="meal-grid" id="meals"></div>
+<p class="sub" id="meal-status" role="status"></p>
+<div class="meal-grid" id="meals" aria-describedby="meal-status"></div>
+<div class="actions"><button type="button" class="save" id="save" disabled>Enregistrer</button><span id="notice" role="status"></span></div>
 <section class="evening-report" aria-labelledby="evening-title" hidden>
 <h3 id="evening-title">Retour du soir</h3>
 <p id="evening-feedback" aria-live="polite"></p>
@@ -80,7 +82,6 @@ details{margin-top:16px}summary{cursor:pointer;font-weight:650}footer{padding:18
 <p>Le repère protéines pour un adulte en bonne santé est de 0,83 g par kg de poids par jour. Pour les fruits et légumes, vise cinq portions au total. <a href="https://www.anses.fr/fr/article/proteines-role-sources-et-apports-recommandes">Anses</a> · <a href="https://www.mangerbouger.fr/l-essentiel/les-recommandations-sur-l-alimentation-l-activite-physique-et-la-sedentarite/augmenter/augmenter-les-fruits-et-legumes">Manger Bouger</a></p>
 </details>
 </section>
-<div class="actions"><button type="button" class="save" id="save" disabled>Enregistrer</button><span id="notice" role="status"></span></div>
 <footer>Garde ton lien personnel en lieu sûr. Il donne accès en lecture et en écriture à ton suivi.</footer>
 </main>
 <script src="nutrition.js?v=cutoff"></script>
@@ -149,7 +150,8 @@ async function request(scope, date, patch) {
 
 function controls() {
   const dirty = Object.values(changes).some(record => Object.keys(record).length > 0);
-  document.querySelector('#save').disabled = !ready || busy || !dirty;
+  document.querySelector('#save').disabled = busy || !dirty || Boolean(code && !ready);
+  const closed = eveningDue();
   for (const id of ['previous', 'next', 'today', 'create']) {
     document.getElementById(id).disabled = busy || dirty ||
       (id === 'next' && dateKey(selected) >= dateKey(parisTime().date));
@@ -160,8 +162,14 @@ function controls() {
     element.disabled = busy || !ready;
   }
   for (const element of document.querySelectorAll('#meals textarea')) {
-    element.disabled = busy || !ready || eveningDue();
+    element.disabled = busy || Boolean(code && !ready) || closed;
   }
+  const status = document.querySelector('#meal-status');
+  const message = closed ? 'Les repas de cette date sont clôturés à 22 h, heure de Paris.'
+    : !code ? 'Tu peux écrire directement. Ton lien personnel sera créé au premier enregistrement.'
+    : !ready ? 'Ouvre ton suivi pour modifier les repas. Si le chargement échoue, clique sur Aujourd’hui pour réessayer.'
+    : 'Tu peux modifier et enregistrer tes repas jusqu’à 22 h, heure de Paris.';
+  if (status.textContent !== message) status.textContent = message;
 }
 
 async function loadDate() {
@@ -191,11 +199,20 @@ async function loadDate() {
   }
 }
 
-function setProfile(nextCode) {
+function newCode() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function activateProfile(nextCode) {
   code = nextCode;
   history.replaceState(null, '', location.pathname + location.search + '#' + code);
   document.querySelector('#access').value = '';
   updateProfile();
+}
+
+function setProfile(nextCode) {
+  activateProfile(nextCode);
   loadDate();
 }
 
@@ -209,9 +226,14 @@ function updateProfile() {
 }
 
 async function save() {
-  if (!ready || busy) return;
+  if (busy || (code && !ready)) return;
   if (eveningDue()) closeMeals();
   if (Object.values(changes).every(record => !Object.keys(record).length)) return;
+  const firstSave = !code;
+  if (firstSave) {
+    activateProfile(newCode());
+    ready = true;
+  }
   busy = true;
   controls();
   notice.textContent = 'Enregistrement en cours…';
@@ -225,7 +247,7 @@ async function save() {
   busy = false;
   notice.textContent = results.some(result => result.status === 'rejected')
     ? 'Sauvegarde incomplète. Tes modifications sont encore affichées, réessaie.'
-    : 'Suivi enregistré en ligne.';
+    : firstSave ? 'Suivi enregistré. Copie ton lien personnel en haut de la page.' : 'Suivi enregistré en ligne.';
   controls();
   renderEveningReport();
 }
@@ -388,12 +410,13 @@ function closeMeals() {
 }
 
 async function eveningTick() {
-  if (!ready || busy || !eveningDue()) return;
+  if (busy || !eveningDue() || (code && !ready)) return;
   const date = dateKey(selected);
   const profile = code;
   if (closedFor === date) return;
   closedFor = date;
   closeMeals();
+  if (!code) return;
   renderEveningReport();
   try {
     const latest = await request('day', date);
@@ -447,8 +470,7 @@ document.querySelector('#today').addEventListener('click', () => {
   loadDate();
 });
 document.querySelector('#create').addEventListener('click', () => {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  setProfile(Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join(''));
+  setProfile(newCode());
 });
 document.querySelector('#copy').addEventListener('click', async () => {
   const message = document.querySelector('#profile-message');
