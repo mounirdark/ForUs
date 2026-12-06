@@ -72,7 +72,7 @@ function nutritionSummary(text, weight) {
 function showNutrition() {
   const container = document.querySelector('#nutrition');
   container.replaceChildren();
-  const text = mealFields.map(([field]) => records.day[field] ?? '').join('\n').trim();
+  const text = mealFields.map(([field]) => savedDay[field] ?? '').join('\n').trim();
   if (!text) return;
   const heading = document.createElement('h3');
   heading.textContent = 'Bilan estimatif';

@@ -7,6 +7,17 @@ const fields = {
   week: { faith: 'boolean', charity: 'boolean', exercise: 100, care: 'boolean' }
 };
 
+const clock = new Intl.DateTimeFormat('fr-FR', {
+  timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', hourCycle: 'h23'
+});
+
+function mealsOpen(date, now = new Date()) {
+  const parts = Object.fromEntries(clock.formatToParts(now).map(({ type, value }) => [type, value]));
+  const today = [parts.year, parts.month, parts.day].join('-');
+  return date === today && Number(parts.hour) < 22;
+}
+
 function validValue(rule, value) {
   if (value === null) return true;
   if (rule === 'boolean') return typeof value === 'boolean';
@@ -52,6 +63,9 @@ export default {
     if (!changes || typeof changes !== 'object' || Array.isArray(changes) ||
         Object.entries(changes).some(([field, value]) => !Object.hasOwn(rules, field) || !validValue(rules[field], value))) {
       return respond(400, { error: 'Saisie invalide' });
+    }
+    if (scope === 'day' && Object.keys(changes).some(field => rules[field] === 'text') && !mealsOpen(date)) {
+      return respond(409, { error: 'Le journal alimentaire ferme à 22 h, heure de Paris.' });
     }
     await env.DB.prepare(
       "INSERT INTO records (profile, scope, date, entry) VALUES (?, ?, ?, json_patch('{}', ?)) " +
