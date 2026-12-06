@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#f5f2e9">
 <title>For Us — Mon suivi bien-être</title>
 <style>
@@ -23,6 +24,9 @@ progress{display:block;width:100%;height:9px;margin-top:8px;accent-color:#4d7432
 .panel{background:var(--card);border:1px solid var(--line);border-radius:23px;padding:clamp(16px,3vw,26px)}
 .sub,small,footer{color:var(--muted)}.sub{margin:0 0 10px}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:62px;padding:10px 0;border-top:1px solid var(--line)}.row small{display:block}.row label{min-width:0}.row input[type=checkbox]{width:24px;height:24px;flex-shrink:0;accent-color:var(--green);cursor:pointer}.row input[type=number]{width:104px;max-width:38%;padding:7px 8px;border:1px solid #aeb8ac;border-radius:9px;background:white;color:var(--ink)}.row.done small{color:#376129}
 details{margin-top:16px}summary{cursor:pointer;font-weight:650}footer{padding:18px 0 28px;font-size:.86rem}#notice{color:#96391f}label.row{cursor:pointer}
+.profile{margin:16px 0}.profile button{margin:4px 8px 4px 0}.profile input{max-width:100%;width:100%;padding:8px;border:1px solid var(--line);border-radius:8px}.profile output{display:block;color:var(--muted)}
+.meals{margin-top:16px}.meal-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.meal-grid label{display:grid;gap:4px;font-weight:650}.meal-grid textarea{width:100%;min-height:90px;resize:vertical;padding:9px;border:1px solid #aeb8ac;border-radius:9px;font:inherit;color:var(--ink);background:white}.meal-grid textarea:disabled{background:var(--paper)}.nutrition{margin:14px 0}.nutrition ul{padding-left:22px}.save{background:var(--green);color:white;border:0;border-radius:100px;padding:9px 16px}.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+@media(max-width:670px){.meal-grid{grid-template-columns:1fr}}
 @media(max-width:670px){.hero,.grid{grid-template-columns:1fr}.nav strong{font-size:.9rem}}
 </style>
 </head>
@@ -32,6 +36,16 @@ details{margin-top:16px}summary{cursor:pointer;font-weight:650}footer{padding:18
 <section class="hero" aria-labelledby="title">
 <div><p class="kicker">Suivi bien-être</p><h1 id="title">Mes habitudes</h1></div>
 <div class="summary"><span>Objectifs du jour</span><strong id="score" aria-live="polite"></strong><progress id="daily-progress" aria-label="Objectifs du jour"></progress></div>
+</section>
+<section class="panel profile" aria-label="Accès au suivi">
+<p class="sub" id="profile-status">Crée ton lien personnel ou colle celui que tu utilises déjà.</p>
+<button type="button" class="today" id="create">Créer mon suivi</button>
+<button type="button" class="today" id="copy" hidden>Copier mon lien</button>
+<form id="connect"><label for="access">Lien personnel ou code</label>
+<input id="access" type="password" maxlength="400" autocomplete="off" required>
+<button type="submit" class="today">Ouvrir mon suivi</button></form>
+<button type="button" class="today" id="import" hidden>Importer mon ancien suivi</button>
+<output id="profile-message"></output>
 </section>
 <nav class="nav" aria-label="Choisir le jour">
 <button class="arrow" id="previous" type="button" aria-label="Jour précédent">←</button>
@@ -51,8 +65,21 @@ details{margin-top:16px}summary{cursor:pointer;font-weight:650}footer{padding:18
 <details><summary>Une idée à essayer</summary><p class="sub">Prends cinq minutes en fin de semaine pour noter ce qui t’a aidé à tenir tes habitudes et choisir un petit ajustement pour la semaine suivante.</p></details>
 </section>
 </div>
-<footer>Ton suivi est enregistré dans ce navigateur, sur cet appareil.<p id="notice" role="status" hidden></p></footer>
+<section class="panel meals" aria-labelledby="meals-title">
+<h2 id="meals-title">Alimentation</h2>
+<p class="sub">Décris tes repas. Indique les quantités et sépare les aliments par une virgule. Exemple : 150 g de poulet, 100 g de carottes, 1 pomme.</p>
+<div class="meal-grid" id="meals"></div>
+<div class="nutrition" id="nutrition"></div>
+<details><summary>Repères du bilan</summary>
+<label for="weight">Poids en kg (facultatif, utilisé uniquement pour ce calcul)</label>
+<input id="weight" type="number" min="1" max="500" step="0.1" inputmode="decimal">
+<p>Le repère protéines pour un adulte en bonne santé est de 0,83 g par kg de poids par jour. Pour les fruits et légumes, vise cinq portions au total. <a href="https://www.anses.fr/fr/article/proteines-role-sources-et-apports-recommandes">Anses</a> · <a href="https://www.mangerbouger.fr/l-essentiel/les-recommandations-sur-l-alimentation-l-activite-physique-et-la-sedentarite/augmenter/augmenter-les-fruits-et-legumes">Manger Bouger</a></p>
+</details>
+</section>
+<div class="actions"><button type="button" class="save" id="save" disabled>Enregistrer le suivi</button><span id="notice" role="status"></span></div>
+<footer>Garde ton lien personnel en lieu sûr. Il donne accès en lecture et en écriture à ton suivi.</footer>
 </main>
+<script src="nutrition.js"></script>
 <script>
 'use strict';
 
@@ -60,20 +87,17 @@ const daily = [
   { id: 'prayers', label: 'Prières' },
   { id: 'quran', label: 'Lecture du Coran' },
   { id: 'sleep', label: 'Sommeil', hint: 'Plus de 8 heures', step: '0.1', max: 24, reached: value => value > 8 },
-  { id: 'protein', label: 'Protéines' },
-  { id: 'vegetables', label: 'Légumes' },
-  { id: 'fruit', label: 'Fruits' },
-  { id: 'water', label: 'Eau', hint: '1,5 L', step: '0.1', reached: value => value >= 1.5 },
-  { id: 'steps', label: 'Marche', hint: 'De 6 000 à 10 000 pas', step: '1', reached: value => value >= 6000 }
+  { id: 'water', label: 'Eau', hint: '1,5 L', step: '0.1', max: 30, reached: value => value >= 1.5 },
+  { id: 'steps', label: 'Marche', hint: 'De 6 000 à 10 000 pas', step: '1', max: 1000000, reached: value => value >= 6000 }
 ];
 const weekly = [
   { id: 'faith', label: 'Religion', hint: 'Un temps dédié à la foi' },
   { id: 'charity', label: 'Aumône' },
-  { id: 'exercise', label: 'Sport', hint: '3 séances', step: '1', reached: value => value >= 3 },
+  { id: 'exercise', label: 'Sport', hint: '3 séances', step: '1', max: 100, reached: value => value >= 3 },
   { id: 'care', label: 'Soins naturels', hint: 'Facultatif' }
 ];
 
-const storageKey = 'for-us-tracker-v1';
+const api = 'https://for-us-stockage.ripplingaster2.chatgpt.site';
 const notice = document.querySelector('#notice');
 const dateFormat = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full' });
 const shortDate = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -81,18 +105,131 @@ const weekRangeFormat = typeof shortDate.formatRange === 'function'
   ? (start, end) => shortDate.formatRange(start, end)
   : (start, end) => shortDate.format(start) + ' – ' + shortDate.format(end);
 
-let data = { days: {}, weeks: {} };
+const codePattern = /^[a-f0-9]{64}$/;
+let code = location.hash.slice(1);
+if (!codePattern.test(code)) code = '';
+let selected = new Date();
+let records = { day: {}, week: {} };
+let changes = { day: {}, week: {} };
+let ready = false;
+let busy = false;
+let legacy = null;
 try {
-  const saved = JSON.parse(localStorage.getItem(storageKey));
-  if (saved?.days && saved?.weeks) data = saved;
+  legacy = JSON.parse(localStorage.getItem('for-us-tracker-v1'));
 } catch {
-  showNotice('Impossible de lire le suivi enregistré.');
+  // The online tracker can still run when browser storage is inaccessible.
 }
 
-let selected = new Date();
-function showNotice(message) {
-  notice.textContent = message;
-  notice.hidden = false;
+async function request(scope, date, patch) {
+  const headers = { Authorization: 'Bearer ' + code };
+  if (patch) headers['Content-Type'] = 'application/json';
+  const response = await fetch(api + '/records/' + scope + '/' + date, {
+    headers, method: patch ? 'PATCH' : 'GET', body: patch ? JSON.stringify(patch) : undefined,
+    signal: AbortSignal.timeout(12000)
+  });
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  return response.json();
+}
+
+function controls() {
+  const dirty = Object.values(changes).some(record => Object.keys(record).length > 0);
+  document.querySelector('#save').disabled = !ready || busy || !dirty;
+  for (const id of ['previous', 'next', 'today', 'create']) {
+    document.getElementById(id).disabled = busy || dirty ||
+      (id === 'next' && dateKey(selected) >= dateKey(new Date()));
+  }
+  document.querySelector('#connect button').disabled = busy || dirty;
+  document.querySelector('#import').disabled = busy || dirty;
+  for (const element of document.querySelectorAll('#daily input, #weekly input, #meals textarea')) {
+    element.disabled = busy || !ready;
+  }
+}
+
+async function loadDate() {
+  ready = false;
+  records = { day: {}, week: {} };
+  changes = { day: {}, week: {} };
+  render();
+  if (!code) return;
+  busy = true;
+  controls();
+  notice.textContent = 'Chargement du suivi…';
+  try {
+    [records.day, records.week] = await Promise.all([
+      request('day', dateKey(selected)), request('week', dateKey(monday(selected)))
+    ]);
+    ready = true;
+    notice.textContent = '';
+  } catch {
+    notice.textContent = 'Suivi indisponible. Réessaie avec le bouton Aujourd’hui.';
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
+function setProfile(nextCode) {
+  code = nextCode;
+  history.replaceState(null, '', location.pathname + location.search + '#' + code);
+  document.querySelector('#access').value = '';
+  updateProfile();
+  loadDate();
+}
+
+function updateProfile() {
+  document.querySelector('#copy').hidden = !code;
+  document.querySelector('#import').hidden = !code || !legacy;
+  document.querySelector('#profile-status').textContent = code
+    ? 'Lien personnel actif. Utilise-le sur tes autres appareils pour retrouver ton suivi.'
+    : 'Crée ton lien personnel ou colle celui que tu utilises déjà.';
+  document.querySelector('#profile-message').textContent = '';
+}
+
+async function save() {
+  if (!ready || busy) return;
+  busy = true;
+  controls();
+  notice.textContent = 'Enregistrement en cours…';
+  const dates = { day: dateKey(selected), week: dateKey(monday(selected)) };
+  const writes = Object.keys(changes).filter(scope => Object.keys(changes[scope]).length);
+  const results = await Promise.allSettled(writes.map(async scope => {
+    await request(scope, dates[scope], changes[scope]);
+    changes[scope] = {};
+  }));
+  busy = false;
+  notice.textContent = results.some(result => result.status === 'rejected')
+    ? 'Sauvegarde incomplète. Tes modifications sont encore affichées, réessaie.'
+    : 'Suivi enregistré en ligne.';
+  controls();
+}
+
+async function importLegacy() {
+  if (!legacy || !code || busy) return;
+  busy = true;
+  controls();
+  const message = document.querySelector('#profile-message');
+  message.textContent = 'Import en cours…';
+  try {
+    for (const [scope, source, goals] of [['day', legacy.days, daily], ['week', legacy.weeks, weekly]]) {
+      for (const [date, entry] of Object.entries(source ?? {})) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !entry) continue;
+        const values = goals.filter(goal => goal.reached
+          ? typeof entry[goal.id] === 'number' && entry[goal.id] >= 0 && entry[goal.id] <= goal.max
+          : typeof entry[goal.id] === 'boolean');
+        if (!values.length) continue;
+        const existing = await request(scope, date);
+        const patch = Object.fromEntries(values.filter(goal => !Object.hasOwn(existing, goal.id))
+          .map(goal => [goal.id, entry[goal.id]]));
+        if (Object.keys(patch).length) await request(scope, date, patch);
+      }
+    }
+    message.textContent = 'Ancien suivi importé sur ce lien.';
+  } catch {
+    message.textContent = 'Import incomplet. Tu peux relancer sans écraser les données déjà présentes.';
+  } finally {
+    busy = false;
+    await loadDate();
+  }
 }
 
 function dateKey(date) {
@@ -108,15 +245,6 @@ function monday(date) {
   return shiftDate(date, -((date.getDay() + 6) % 7));
 }
 
-function save() {
-  try {
-    localStorage.setItem(storageKey, JSON.stringify(data));
-    notice.hidden = true;
-  } catch {
-    showNotice('La sauvegarde est indisponible. Tes modifications seront perdues en fermant ou en rechargeant cette page.');
-  }
-}
-
 function isDone(goal, value) {
   return goal.reached ? typeof value === 'number' && goal.reached(value) : value === true;
 }
@@ -129,7 +257,8 @@ function updateScore(values) {
   progress.value = count;
 }
 
-function renderGoals(container, goals, values, onChange) {
+function renderGoals(container, goals, scope, onChange) {
+  const values = records[scope];
   container.replaceChildren();
   for (const goal of goals) {
     const row = document.createElement('label');
@@ -165,7 +294,8 @@ function renderGoals(container, goals, values, onChange) {
         values[goal.id] = goal.reached ? input.valueAsNumber : input.checked;
       }
       row.classList.toggle('done', isDone(goal, values[goal.id]));
-      save();
+      changes[scope][goal.id] = values[goal.id] ?? null;
+      controls();
       onChange?.(values);
     }
 
@@ -187,34 +317,84 @@ function renderGoals(container, goals, values, onChange) {
   }
 }
 
+const mealFields = [
+  ['morning', 'Matin'], ['noon', 'Midi'], ['evening', 'Soir'], ['snack', 'Écart']
+];
+
+function renderMeals() {
+  const container = document.querySelector('#meals');
+  container.replaceChildren();
+  for (const [field, title] of mealFields) {
+    const label = document.createElement('label');
+    label.textContent = title;
+    const input = document.createElement('textarea');
+    input.maxLength = 1500;
+    input.value = records.day[field] ?? '';
+    input.addEventListener('input', () => {
+      records.day[field] = input.value;
+      changes.day[field] = input.value.trim() ? input.value : null;
+      controls();
+      showNutrition();
+    });
+    label.append(input);
+    container.append(label);
+  }
+  showNutrition();
+}
+
 function render() {
-  const dayKey = dateKey(selected);
   const start = monday(selected);
-  const weekKey = dateKey(start);
-  const dayValues = data.days[dayKey] ??= {};
-  const weekValues = data.weeks[weekKey] ??= {};
   document.querySelector('#date').textContent = dateFormat.format(selected);
   document.querySelector('#week').textContent = weekRangeFormat(start, shiftDate(start, 6));
-  document.querySelector('#next').disabled = dayKey >= dateKey(new Date());
-  renderGoals(document.querySelector('#daily'), daily, dayValues, updateScore);
-  renderGoals(document.querySelector('#weekly'), weekly, weekValues);
-  updateScore(dayValues);
+  renderGoals(document.querySelector('#daily'), daily, 'day', updateScore);
+  renderGoals(document.querySelector('#weekly'), weekly, 'week');
+  updateScore(records.day);
+  renderMeals();
+  controls();
 }
 
 document.querySelector('#previous').addEventListener('click', () => {
   selected = shiftDate(selected, -1);
-  render();
+  loadDate();
 });
 document.querySelector('#next').addEventListener('click', () => {
-  if (dateKey(selected) >= dateKey(new Date())) return;
   selected = shiftDate(selected, 1);
-  render();
+  loadDate();
 });
 document.querySelector('#today').addEventListener('click', () => {
   selected = new Date();
-  render();
+  loadDate();
 });
-render();
+document.querySelector('#create').addEventListener('click', () => {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  setProfile(Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join(''));
+});
+document.querySelector('#copy').addEventListener('click', async () => {
+  const message = document.querySelector('#profile-message');
+  try {
+    await navigator.clipboard.writeText(location.href);
+    message.textContent = 'Lien personnel copié.';
+  } catch {
+    message.textContent = 'Copie le lien directement dans la barre d’adresse.';
+  }
+});
+document.querySelector('#connect').addEventListener('submit', event => {
+  event.preventDefault();
+  const value = document.querySelector('#access').value.trim().split('#').pop();
+  if (codePattern.test(value)) setProfile(value);
+  else document.querySelector('#profile-message').textContent = 'Lien ou code invalide.';
+});
+document.querySelector('#save').addEventListener('click', save);
+document.querySelector('#import').addEventListener('click', importLegacy);
+document.querySelector('#weight').addEventListener('input', showNutrition);
+window.addEventListener('beforeunload', event => {
+  if (Object.values(changes).some(record => Object.keys(record).length > 0)) {
+    event.preventDefault();
+    event.returnValue = true;
+  }
+});
+updateProfile();
+loadDate();
 </script>
 </body>
 </html>
