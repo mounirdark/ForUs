@@ -22,8 +22,9 @@ async function requestMealAnalysis(key, meals) {
     referrerPolicy: 'no-referrer',
     signal: AbortSignal.timeout(45000),
     body: JSON.stringify({
-      model: 'openrouter/auto',
-      max_tokens: 800,
+      model: 'openrouter/free',
+      max_tokens: 1500,
+      reasoning: { enabled: false },
       provider: { data_collection: 'deny' },
       messages: [
         { role: 'system', content: mealAnalysisPrompt },
@@ -34,9 +35,9 @@ async function requestMealAnalysis(key, meals) {
   if (!response.ok) {
     const messages = {
       401: 'OpenRouter a refusé la clé API.',
-      402: 'OpenRouter demande du crédit pour le modèle automatique. Vérifie le solde du compte associé à cette clé.',
+      402: 'OpenRouter a refusé la requête gratuite. Vérifie l’état du compte associé à cette clé.',
       403: 'Ce compte ou cette clé ne permet pas cette requête.',
-      429: 'OpenRouter limite les requêtes. Réessaie dans un instant.'
+      429: 'Le modèle gratuit est temporairement indisponible ou le quota gratuit est atteint. Réessaie plus tard.'
     };
     const error = new Error(messages[response.status] ?? 'OpenRouter a renvoyé une erreur (' + response.status + ').');
     error.status = response.status;
