@@ -25,6 +25,7 @@ progress{display:block;width:100%;height:9px;margin-top:8px;accent-color:#4d7432
 .sub,small,footer{color:var(--muted)}.sub{margin:0 0 10px}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:62px;padding:10px 0;border-top:1px solid var(--line)}.row small{display:block}.row label{min-width:0}.row input[type=checkbox]{width:24px;height:24px;flex-shrink:0;accent-color:var(--green);cursor:pointer}.row input[type=number]{width:104px;max-width:38%;padding:7px 8px;border:1px solid #aeb8ac;border-radius:9px;background:white;color:var(--ink)}.row.done small{color:#376129}
 details{margin-top:16px}summary{cursor:pointer;font-weight:650}footer{padding:18px 0 28px;font-size:.86rem}#notice{color:#96391f}label.row{cursor:pointer}
 .profile{margin:16px 0}.profile button{margin:4px 8px 4px 0}.profile input{max-width:100%;width:100%;padding:8px;border:1px solid var(--line);border-radius:8px}.profile output{display:block;color:var(--muted)}
+#openrouter-key{display:block;width:min(100%,400px);padding:8px;border:1px solid #aeb8ac;border-radius:8px;font:inherit}
 .evening-report{margin-top:16px;padding:14px 16px;border-radius:12px;background:#eef2e3}.evening-report h3,.evening-report p{margin:0}.evening-report p{margin-top:4px}.meals{margin-top:16px}.meal-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.meal-grid label{display:grid;gap:4px;font-weight:650}.meal-grid textarea{width:100%;min-height:90px;resize:vertical;padding:9px;border:1px solid #aeb8ac;border-radius:9px;font:inherit;color:var(--ink);background:white}.meal-grid textarea:disabled{background:var(--paper)}.nutrition{margin:14px 0}.nutrition ul{padding-left:22px}.save{background:var(--green);color:white;border:0;border-radius:100px;padding:9px 16px}.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
 @media(max-width:670px){.meal-grid{grid-template-columns:1fr}}
 @media(max-width:670px){.hero,.grid{grid-template-columns:1fr}.nav strong{font-size:.9rem}}
@@ -71,6 +72,17 @@ details{margin-top:16px}summary{cursor:pointer;font-weight:650}footer{padding:18
 <p class="sub" id="meal-status" role="status"></p>
 <div class="meal-grid" id="meals" aria-describedby="meal-status"></div>
 <div class="actions"><button type="button" class="save" id="save" disabled>Enregistrer</button><span id="notice" role="status"></span></div>
+<details id="admin-test" hidden>
+<summary>Admin · Tests IA</summary>
+<form id="ai-test-form">
+<p class="sub">Lance une analyse à tout moment. Les quatre champs affichés, y compris les saisies en cours, sont envoyés à OpenRouter quand tu cliques sur le bouton.</p>
+<label for="openrouter-key">Clé API OpenRouter</label>
+<input id="openrouter-key" type="password" autocomplete="off" spellcheck="false" required>
+<div class="actions"><button type="submit" class="save">Analyser maintenant</button></div>
+<p id="ai-test-status" role="status"></p>
+<div id="ai-test-result" style="white-space:pre-wrap" aria-live="polite"></div>
+</form>
+</details>
 <section class="evening-report" aria-labelledby="evening-title" hidden>
 <h3 id="evening-title">Retour du soir</h3>
 <p id="evening-feedback" aria-live="polite"></p>
@@ -85,6 +97,7 @@ details{margin-top:16px}summary{cursor:pointer;font-weight:650}footer{padding:18
 <footer>Garde ton lien personnel en lieu sûr. Il donne accès en lecture et en écriture à ton suivi.</footer>
 </main>
 <script src="nutrition.js?v=cutoff"></script>
+<script src="openrouter-test.js"></script>
 <script>
 'use strict';
 
@@ -498,6 +511,11 @@ window.addEventListener('beforeunload', event => {
     event.returnValue = true;
   }
 });
+if (new URLSearchParams(location.search).get('admin') === '1') {
+  document.querySelector('#admin-test').hidden = false;
+  document.querySelector('#ai-test-form').addEventListener('submit', runAdminTest);
+}
+
 updateProfile();
 loadDate();
 setInterval(eveningTick, 1000);
