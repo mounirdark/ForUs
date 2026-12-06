@@ -1,5 +1,6 @@
 'use strict';
 
+const openRouterKeyStorage = 'for-us-openrouter-test-key';
 const openRouterEndpoint = 'https://openrouter.ai/api/v1/chat/completions';
 const mealAnalysisPrompt = [
   'Rédige un bref retour alimentaire en français, en tutoyant la personne, en 3 à 5 phrases.',
@@ -33,11 +34,13 @@ async function requestMealAnalysis(key, meals) {
   if (!response.ok) {
     const messages = {
       401: 'OpenRouter a refusé la clé API.',
-      402: 'Le crédit ou le plafond de la clé OpenRouter est insuffisant.',
+      402: 'OpenRouter demande du crédit pour le modèle automatique. Vérifie le solde du compte associé à cette clé.',
       403: 'Ce compte ou cette clé ne permet pas cette requête.',
       429: 'OpenRouter limite les requêtes. Réessaie dans un instant.'
     };
-    throw new Error(messages[response.status] ?? 'OpenRouter a renvoyé une erreur (' + response.status + ').');
+    const error = new Error(messages[response.status] ?? 'OpenRouter a renvoyé une erreur (' + response.status + ').');
+    error.status = response.status;
+    throw error;
   }
   const payload = await response.json();
   const content = payload.choices?.[0]?.message?.content;
@@ -47,6 +50,30 @@ async function requestMealAnalysis(key, meals) {
   return content.trim();
 }
 
+function rememberOpenRouterKey(key) {
+  const status = document.querySelector('#openrouter-storage-status');
+  try {
+    if (key) localStorage.setItem(openRouterKeyStorage, key);
+    else localStorage.removeItem(openRouterKeyStorage);
+    status.hidden = true;
+  } catch {
+    status.textContent = 'Le stockage de ce navigateur est indisponible.';
+    status.hidden = false;
+  }
+}
+
+function setupAdminTest() {
+  const field = document.querySelector('#openrouter-key');
+  const remember = document.querySelector('#remember-openrouter-key');
+  try {
+    field.value = localStorage.getItem(openRouterKeyStorage) ?? '';
+  } catch {
+    remember.checked = false;
+  }
+  remember.addEventListener('change', () => rememberOpenRouterKey(remember.checked ? field.value.trim() : ''));
+  document.querySelector('#ai-test-form').addEventListener('submit', runAdminTest);
+}
+
 async function runAdminTest(event) {
   event.preventDefault();
   const form = event.currentTarget;
@@ -54,6 +81,8 @@ async function runAdminTest(event) {
   if (button.disabled) return;
   const status = document.querySelector('#ai-test-status');
   const result = document.querySelector('#ai-test-result');
+  const credits = document.querySelector('#openrouter-credits');
+  credits.hidden = true;
   const key = document.querySelector('#openrouter-key').value.trim();
   const meals = Object.fromEntries(mealFields.map(([field, label]) => [label, records.day[field]?.trim() ?? '']));
   result.textContent = '';
@@ -61,6 +90,7 @@ async function runAdminTest(event) {
     status.textContent = 'Saisis une clé OpenRouter et au moins un repas pour lancer le test.';
     return;
   }
+  if (document.querySelector('#remember-openrouter-key').checked) rememberOpenRouterKey(key);
   const analyzedDate = dateFormat.format(selected);
   button.disabled = true;
   status.textContent = 'Analyse OpenRouter en cours…';
@@ -68,6 +98,7 @@ async function runAdminTest(event) {
     result.textContent = await requestMealAnalysis(key, meals);
     status.textContent = 'Analyse de test pour le ' + analyzedDate + '.';
   } catch (error) {
+    credits.hidden = error.status !== 402;
     status.textContent = error.name === 'TimeoutError' ? 'OpenRouter a mis trop de temps à répondre.'
       : error instanceof TypeError ? 'Impossible de joindre OpenRouter. Vérifie la connexion puis réessaie.'
       : error.message;

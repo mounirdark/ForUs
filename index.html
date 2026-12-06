@@ -78,8 +78,11 @@ details{margin-top:16px}summary{cursor:pointer;font-weight:650}footer{padding:18
 <p class="sub">Lance une analyse à tout moment. Les quatre champs affichés, y compris les saisies en cours, sont envoyés à OpenRouter quand tu cliques sur le bouton.</p>
 <label for="openrouter-key">Clé API OpenRouter</label>
 <input id="openrouter-key" type="password" autocomplete="off" spellcheck="false" required>
+<label><input id="remember-openrouter-key" type="checkbox" checked> Mémoriser la clé dans ce navigateur</label>
+<p id="openrouter-storage-status" class="sub" role="status" hidden></p>
 <div class="actions"><button type="submit" class="save">Analyser maintenant</button></div>
 <p id="ai-test-status" role="status"></p>
+<a id="openrouter-credits" href="https://openrouter.ai/settings/credits" target="_blank" rel="noopener noreferrer" hidden>Vérifier le crédit OpenRouter</a>
 <div id="ai-test-result" style="white-space:pre-wrap" aria-live="polite"></div>
 </form>
 </details>
@@ -97,7 +100,7 @@ details{margin-top:16px}summary{cursor:pointer;font-weight:650}footer{padding:18
 <footer>Garde ton lien personnel en lieu sûr. Il donne accès en lecture et en écriture à ton suivi.</footer>
 </main>
 <script src="nutrition.js?v=cutoff"></script>
-<script src="openrouter-test.js"></script>
+<script src="openrouter-test.js?v=remember"></script>
 <script>
 'use strict';
 
@@ -513,7 +516,7 @@ window.addEventListener('beforeunload', event => {
 });
 if (new URLSearchParams(location.search).get('admin') === '1') {
   document.querySelector('#admin-test').hidden = false;
-  document.querySelector('#ai-test-form').addEventListener('submit', runAdminTest);
+  setupAdminTest();
 }
 
 updateProfile();
