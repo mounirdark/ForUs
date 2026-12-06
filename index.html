@@ -25,7 +25,7 @@ progress{display:block;width:100%;height:9px;margin-top:8px;accent-color:#4d7432
 .sub,small,footer{color:var(--muted)}.sub{margin:0 0 10px}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:62px;padding:10px 0;border-top:1px solid var(--line)}.row small{display:block}.row label{min-width:0}.row input[type=checkbox]{width:24px;height:24px;flex-shrink:0;accent-color:var(--green);cursor:pointer}.row input[type=number]{width:104px;max-width:38%;padding:7px 8px;border:1px solid #aeb8ac;border-radius:9px;background:white;color:var(--ink)}.row.done small{color:#376129}
 details{margin-top:16px}summary{cursor:pointer;font-weight:650}footer{padding:18px 0 28px;font-size:.86rem}#notice{color:#96391f}label.row{cursor:pointer}
 .profile{margin:16px 0}.profile button{margin:4px 8px 4px 0}.profile input{max-width:100%;width:100%;padding:8px;border:1px solid var(--line);border-radius:8px}.profile output{display:block;color:var(--muted)}
-.meals{margin-top:16px}.meal-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.meal-grid label{display:grid;gap:4px;font-weight:650}.meal-grid textarea{width:100%;min-height:90px;resize:vertical;padding:9px;border:1px solid #aeb8ac;border-radius:9px;font:inherit;color:var(--ink);background:white}.meal-grid textarea:disabled{background:var(--paper)}.nutrition{margin:14px 0}.nutrition ul{padding-left:22px}.save{background:var(--green);color:white;border:0;border-radius:100px;padding:9px 16px}.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+.evening-report{margin-top:16px;padding:14px 16px;border-radius:12px;background:#eef2e3}.evening-report h3,.evening-report p{margin:0}.evening-report p{margin-top:4px}.meals{margin-top:16px}.meal-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.meal-grid label{display:grid;gap:4px;font-weight:650}.meal-grid textarea{width:100%;min-height:90px;resize:vertical;padding:9px;border:1px solid #aeb8ac;border-radius:9px;font:inherit;color:var(--ink);background:white}.meal-grid textarea:disabled{background:var(--paper)}.nutrition{margin:14px 0}.nutrition ul{padding-left:22px}.save{background:var(--green);color:white;border:0;border-radius:100px;padding:9px 16px}.actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
 @media(max-width:670px){.meal-grid{grid-template-columns:1fr}}
 @media(max-width:670px){.hero,.grid{grid-template-columns:1fr}.nav strong{font-size:.9rem}}
 </style>
@@ -70,6 +70,10 @@ details{margin-top:16px}summary{cursor:pointer;font-weight:650}footer{padding:18
 <p class="sub">Décris tes repas. Indique les quantités et sépare les aliments par une virgule. Exemple : 150 g de poulet, 100 g de carottes, 1 pomme.</p>
 <div class="meal-grid" id="meals"></div>
 <div class="nutrition" id="nutrition"></div>
+<section class="evening-report" aria-labelledby="evening-title" hidden>
+<h3 id="evening-title">Retour du soir</h3>
+<p id="evening-feedback" aria-live="polite"></p>
+</section>
 <details><summary>Repères du bilan</summary>
 <label for="weight">Poids en kg (facultatif, utilisé uniquement pour ce calcul)</label>
 <input id="weight" type="number" min="1" max="500" step="0.1" inputmode="decimal">
@@ -79,7 +83,7 @@ details{margin-top:16px}summary{cursor:pointer;font-weight:650}footer{padding:18
 <div class="actions"><button type="button" class="save" id="save" disabled>Enregistrer le suivi</button><span id="notice" role="status"></span></div>
 <footer>Garde ton lien personnel en lieu sûr. Il donne accès en lecture et en écriture à ton suivi.</footer>
 </main>
-<script src="nutrition.js"></script>
+<script src="nutrition.js?v=evening"></script>
 <script>
 'use strict';
 
@@ -105,10 +109,21 @@ const weekRangeFormat = typeof shortDate.formatRange === 'function'
   ? (start, end) => shortDate.formatRange(start, end)
   : (start, end) => shortDate.format(start) + ' – ' + shortDate.format(end);
 
+const parisClock = new Intl.DateTimeFormat('fr-FR', {
+  timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', hourCycle: 'h23'
+});
+
+function parisTime(now = new Date()) {
+  const parts = Object.fromEntries(parisClock.formatToParts(now).map(({ type, value }) => [type, value]));
+  return { date: new Date(Number(parts.year), Number(parts.month) - 1, Number(parts.day), 12), hour: Number(parts.hour) };
+}
+
 const codePattern = /^[a-f0-9]{64}$/;
 let code = location.hash.slice(1);
 if (!codePattern.test(code)) code = '';
-let selected = new Date();
+let selected = parisTime().date;
+let savedDay = {};
 let records = { day: {}, week: {} };
 let changes = { day: {}, week: {} };
 let ready = false;
@@ -136,7 +151,7 @@ function controls() {
   document.querySelector('#save').disabled = !ready || busy || !dirty;
   for (const id of ['previous', 'next', 'today', 'create']) {
     document.getElementById(id).disabled = busy || dirty ||
-      (id === 'next' && dateKey(selected) >= dateKey(new Date()));
+      (id === 'next' && dateKey(selected) >= dateKey(parisTime().date));
   }
   document.querySelector('#connect button').disabled = busy || dirty;
   document.querySelector('#import').disabled = busy || dirty;
@@ -147,6 +162,7 @@ function controls() {
 
 async function loadDate() {
   ready = false;
+  savedDay = {};
   records = { day: {}, week: {} };
   changes = { day: {}, week: {} };
   render();
@@ -158,6 +174,7 @@ async function loadDate() {
     [records.day, records.week] = await Promise.all([
       request('day', dateKey(selected)), request('week', dateKey(monday(selected)))
     ]);
+    savedDay = { ...records.day };
     ready = true;
     notice.textContent = '';
   } catch {
@@ -194,6 +211,7 @@ async function save() {
   const writes = Object.keys(changes).filter(scope => Object.keys(changes[scope]).length);
   const results = await Promise.allSettled(writes.map(async scope => {
     await request(scope, dates[scope], changes[scope]);
+    if (scope === 'day') Object.assign(savedDay, changes.day);
     changes[scope] = {};
   }));
   busy = false;
@@ -201,6 +219,7 @@ async function save() {
     ? 'Sauvegarde incomplète. Tes modifications sont encore affichées, réessaie.'
     : 'Suivi enregistré en ligne.';
   controls();
+  renderEveningReport();
 }
 
 async function importLegacy() {
@@ -342,6 +361,19 @@ function renderMeals() {
   showNutrition();
 }
 
+function renderEveningReport() {
+  const section = document.querySelector('.evening-report');
+  section.hidden = !ready;
+  if (!ready) return;
+  const { date, hour } = parisTime();
+  const due = dateKey(selected) < dateKey(date) || (dateKey(selected) === dateKey(date) && hour >= 22);
+  const feedback = document.querySelector('#evening-feedback');
+  const message = due
+    ? eveningReport(mealFields.map(([key]) => savedDay[key] ?? ''))
+    : 'Disponible à 22 h, heure de Paris, à partir de tes repas enregistrés.';
+  if (feedback.textContent !== message) feedback.textContent = message;
+}
+
 function render() {
   const start = monday(selected);
   document.querySelector('#date').textContent = dateFormat.format(selected);
@@ -350,6 +382,7 @@ function render() {
   renderGoals(document.querySelector('#weekly'), weekly, 'week');
   updateScore(records.day);
   renderMeals();
+  renderEveningReport();
   controls();
 }
 
@@ -362,7 +395,7 @@ document.querySelector('#next').addEventListener('click', () => {
   loadDate();
 });
 document.querySelector('#today').addEventListener('click', () => {
-  selected = new Date();
+  selected = parisTime().date;
   loadDate();
 });
 document.querySelector('#create').addEventListener('click', () => {
@@ -395,6 +428,8 @@ window.addEventListener('beforeunload', event => {
 });
 updateProfile();
 loadDate();
+setInterval(renderEveningReport, 1000);
+document.addEventListener('visibilitychange', renderEveningReport);
 </script>
 </body>
 </html>

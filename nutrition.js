@@ -89,3 +89,34 @@ function showNutrition() {
   note.textContent = 'Estimation sur les aliments reconnus et quantifiés. Détaille les ingrédients des plats composés pour affiner le bilan.';
   container.append(heading, list, note);
 }
+
+function eveningReport(meals) {
+  const filled = meals.filter(meal => meal.trim());
+  if (!filled.length) return 'Aucun repas enregistré pour cette journée. Le retour apparaîtra dès que tu en ajouteras un.';
+
+  const [morning, noon, dinner] = meals.map(estimateNutrition);
+  const total = estimateNutrition(filled.join('\n'));
+  const portions = total.fruit + total.vegetable;
+  const messages = [];
+
+  if (total.protein > 0 && total.fruit > 0 && total.vegetable > 0) {
+    messages.push('Tu as varié tes repas avec des sources de protéines, des fruits et des légumes.');
+  } else if (total.protein > 0) {
+    messages.push('Tes repas renseignés apportent environ ' + numberFormat.format(total.protein) + ' g de protéines sur les aliments quantifiés.');
+  } else if (portions > 0) {
+    messages.push('Tes repas renseignés comptent environ ' + numberFormat.format(portions) + ' portion(s) de fruits et légumes.');
+  }
+
+  if (dinner.rich && meals[0].trim() && meals[1].trim() && dinner.rich > Math.max(morning.rich, noon.rich)) {
+    messages.push('Le dîner mentionne davantage de préparations riches que le matin ou le midi. L’équilibre se regarde sur plusieurs jours.');
+  } else if (total.rich) {
+    messages.push('Certaines préparations semblent riches. Les portions et la recette aideraient à préciser le bilan.');
+  } else if (portions >= 5) {
+    messages.push('Les portions reconnues atteignent le repère de cinq fruits et légumes.');
+  }
+
+  if (!messages.length) {
+    return 'J’ai pris en compte tes repas renseignés. Ajoute les ingrédients et les quantités quand tu les connais pour obtenir un retour plus précis.';
+  }
+  return messages.join(' ');
+}
