@@ -85,7 +85,9 @@ async function runAdminTest(event) {
   const credits = document.querySelector('#openrouter-credits');
   credits.hidden = true;
   const key = document.querySelector('#openrouter-key').value.trim();
-  const meals = Object.fromEntries(mealFields.map(([field, label]) => [label, records.day[field]?.trim() ?? '']));
+  const meals = Object.fromEntries(mealFields.map(([field, label]) => [
+    label, document.getElementById('meal-' + field).value.trim()
+  ]));
   result.textContent = '';
   if (!key || !Object.values(meals).some(Boolean)) {
     status.textContent = 'Saisis une clé OpenRouter et au moins un repas pour lancer le test.';

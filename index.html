@@ -71,6 +71,7 @@ details{margin-top:16px}summary{cursor:pointer;font-weight:650}footer{padding:18
 <p class="sub">Décris tes repas. Indique les quantités et sépare les aliments par une virgule. Exemple : 150 g de poulet, 100 g de carottes, 1 pomme.</p>
 <p class="sub" id="meal-status" role="status"></p>
 <div class="meal-grid" id="meals" aria-describedby="meal-status"></div>
+<p class="sub" id="admin-meal-example" hidden>Repas fictifs préremplis pour le test. Seules tes modifications peuvent être enregistrées.</p>
 <div class="actions"><button type="button" class="save" id="save" disabled>Enregistrer</button><span id="notice" role="status"></span></div>
 <details id="admin-test" hidden>
 <summary>Admin · Tests IA</summary>
@@ -100,7 +101,7 @@ details{margin-top:16px}summary{cursor:pointer;font-weight:650}footer{padding:18
 <footer>Garde ton lien personnel en lieu sûr. Il donne accès en lecture et en écriture à ton suivi.</footer>
 </main>
 <script src="nutrition.js?v=cutoff"></script>
-<script src="openrouter-test.js?v=free"></script>
+<script src="openrouter-test.js?v=examples"></script>
 <script>
 'use strict';
 
@@ -382,6 +383,14 @@ function renderGoals(container, goals, scope, onChange) {
   }
 }
 
+const adminMode = new URLSearchParams(location.search).get('admin') === '1';
+const adminMeals = {
+  morning: '2 œufs, 1 pomme, 1 yaourt nature',
+  noon: '150 g de poulet, 120 g de riz cuit, 100 g de carottes',
+  evening: '150 g de lentilles cuites, 100 g de salade verte, 100 g de frites',
+  snack: '1 banane, 20 g de chocolat noir'
+};
+
 const mealFields = [
   ['morning', 'Matin'], ['noon', 'Midi'], ['evening', 'Soir'], ['snack', 'Écart']
 ];
@@ -389,12 +398,16 @@ const mealFields = [
 function renderMeals() {
   const container = document.querySelector('#meals');
   container.replaceChildren();
+  const example = adminMode && (!code || ready) &&
+    mealFields.every(([field]) => !Object.hasOwn(records.day, field));
+  document.querySelector('#admin-meal-example').hidden = !example;
   for (const [field, title] of mealFields) {
     const label = document.createElement('label');
     label.textContent = title;
     const input = document.createElement('textarea');
+    input.id = 'meal-' + field;
     input.maxLength = 1500;
-    input.value = records.day[field] ?? '';
+    input.value = example ? adminMeals[field] : records.day[field] ?? '';
     input.addEventListener('input', () => {
       records.day[field] = input.value;
       changes.day[field] = input.value.trim() ? input.value : null;
@@ -514,7 +527,7 @@ window.addEventListener('beforeunload', event => {
     event.returnValue = true;
   }
 });
-if (new URLSearchParams(location.search).get('admin') === '1') {
+if (adminMode) {
   document.querySelector('#admin-test').hidden = false;
   setupAdminTest();
 }
